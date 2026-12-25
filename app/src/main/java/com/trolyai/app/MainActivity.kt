@@ -65,6 +65,18 @@ class MainActivity : Activity() {
         root.addView(label("2. Bật dịch vụ. Nếu bị chặn: Thông tin ứng dụng → dấu ⋮ → Cho phép cài đặt bị hạn chế, rồi bật lại."))
         root.addView(acc)
         root.addView(info)
+        val tog = Button(this)
+        fun refreshTog() {
+            tog.text = if (prefs.getBoolean("hidden", false)) "Đang ẨN nút AI (bấm để hiện)"
+                       else "Đang HIỆN nút AI (bấm để ẩn)"
+        }
+        tog.setOnClickListener {
+            prefs.edit().putBoolean("hidden", !prefs.getBoolean("hidden", false)).apply()
+            refreshTog()
+        }
+        refreshTog()
+        root.addView(label("Ẩn/hiện nút AI khi bạn quay màn hình hoặc livestream. Cũng có ô 'Nút AI' trong bảng cài đặt nhanh (kéo thanh thông báo, bấm biểu tượng bút để thêm)."))
+        root.addView(tog)
         root.addView(label("3. Nút tròn 'AI' sẽ hiện nổi. Kéo để di chuyển, bấm để phân tích màn hình, chạm thẻ trả lời để tắt."))
         setContentView(ScrollView(this).apply { addView(root) })
     }

@@ -2,6 +2,7 @@ package com.trolyai.app
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -45,6 +46,16 @@ class AgentService : AccessibilityService() {
     private var button: TextView? = null
     private var card: TextView? = null
     private var busy = false
+    private fun isHidden() = getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("hidden", false)
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
+        if (k == "hidden") applyHidden()
+    }
+    private fun applyHidden() {
+        ui.post {
+            if (isHidden()) { hideCard(); button?.visibility = View.GONE }
+            else button?.visibility = View.VISIBLE
+        }
+    }
     private val autoHide = Runnable { hideCard() }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -58,12 +69,15 @@ class AgentService : AccessibilityService() {
         super.onServiceConnected()
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         addButton()
+        getSharedPreferences("cfg", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefsListener)
+        applyHidden()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        getSharedPreferences("cfg", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefsListener)
         try { button?.let { wm.removeView(it) } } catch (_: Exception) {}
         hideCard()
         button = null
@@ -162,7 +176,7 @@ class AgentService : AccessibilityService() {
     }
 
     private fun analyze() {
-        if (busy) return
+        if (busy || isHidden()) return
         val prefs = getSharedPreferences("cfg", MODE_PRIVATE)
         val key = prefs.getString("key", "") ?: ""
         if (key.isBlank()) {
@@ -184,7 +198,7 @@ class AgentService : AccessibilityService() {
         if (Build.VERSION.SDK_INT < 30) { busy = false; return }
         takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
             override fun onSuccess(r: ScreenshotResult) {
-                button?.visibility = View.VISIBLE
+                button?.visibility = if (isHidden()) View.GONE else View.VISIBLE
                 showCard("…", autoClose = false)
                 val hb = r.hardwareBuffer
                 val cs = r.colorSpace
@@ -204,7 +218,7 @@ class AgentService : AccessibilityService() {
             }
 
             override fun onFailure(code: Int) {
-                button?.visibility = View.VISIBLE
+                button?.visibility = if (isHidden()) View.GONE else View.VISIBLE
                 busy = false
                 showCard(
                     if (code == 3) "Bấm chậm lại một chút (chụp quá nhanh)."
